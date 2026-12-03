@@ -68,6 +68,10 @@ void plat_post_window(SDL_Window *w) { (void)w; }
 const char *plat_asset_dir(void) { return assetDir; }
 const char *plat_data_dir(void) { return dataDir; }
 void plat_window_size(int *w, int *h, Uint32 *flags) { *w = 1920; *h = 1080; *flags = SDL_WINDOW_OPENGL; /* measured on a 43LK5900 (webOS 4.4): with SDL_WINDOW_FULLSCREEN the compositor hands back a 1280x720 surface; without it, 1920x1080 */
+  /* webOS 3 (its SDL 2.0.2 / 2.0.4 and older compositor): a full-screen window, as apps known to start there ask for; a
+     plain one was answered with the launcher's white screen and nothing else. The drawing follows whatever surface
+     comes back (1280x720 included) */
+  { int major = 0; const char *v = strstr(devName, "webOS "); if (v) major = atoi(v + 6); if (major > 0 && major < 4) { *flags |= SDL_WINDOW_FULLSCREEN; fprintf(stderr, "[start] webOS %d: a full-screen window\n", major); } }
   const char *v = getenv("SB_WIN"); if (v) { int a, b, f; if (sscanf(v, "%dx%d:%d", &a, &b, &f) == 3) { *w = a; *h = b; *flags = SDL_WINDOW_OPENGL | (f & 1 ? SDL_WINDOW_FULLSCREEN : 0) | (f & 2 ? SDL_WINDOW_ALLOW_HIGHDPI : 0) | (f & 4 ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); } } /* SB_WIN=3840x2160:2 to try other surface requests */ }
 int plat_map_key(const SDL_KeyboardEvent *e) {
   switch (e->keysym.scancode) {
@@ -77,6 +81,7 @@ int plat_map_key(const SDL_KeyboardEvent *e) {
     case SDL_WEBOS_SCANCODE_CH_UP: return K_CH_UP; case SDL_WEBOS_SCANCODE_CH_DOWN: return K_CH_DOWN;
     case SDL_WEBOS_SCANCODE_CURSOR_SHOW: return K_CURSOR_SHOW; case SDL_WEBOS_SCANCODE_CURSOR_HIDE: return K_CURSOR_HIDE;
     case SDL_WEBOS_SCANCODE_EXIT: return K_EXIT;
+    case 483: case SDL_SCANCODE_MENU: return K_INFO; /* (LG's Info key: the code between Back and the pointer's; a key not known here is named in the log below) */
     /* media keys come through SDL's Linux table: Play (web 415, KEY_PLAY) and the single play/pause key (10252,
        KEY_PLAYPAUSE) both arrive as AUDIOPLAY and cannot be told apart, so it toggles (Play on a paused film plays,
        as 415 does); Pause (19, KEY_PAUSE) is PAUSE */
@@ -85,6 +90,14 @@ int plat_map_key(const SDL_KeyboardEvent *e) {
     case SDL_SCANCODE_AUDIOSTOP: case SDL_SCANCODE_STOP: return K_STOP;
     case SDL_SCANCODE_AUDIOREWIND: return K_REW;
     case SDL_SCANCODE_AUDIOFASTFORWARD: return K_FF;
+    /* LG's own SDL gives some remote buttons scancodes of its own, past SDL's range, with no keycode (sym 0), so they
+       arrived here unknown and did nothing. Measured on a webOS 4.5 set's libSDL2 (PlexNative's key table): the
+       separate Play button 450 (evdev KEY_PLAY; Pause beside it is SDL's PAUSE above, which is why Pause worked and
+       Play did not on a webOS 6.5 Magic Remote, #29 / #75), fast-forward 451 and rewind 452, and the channel rocker
+       300 / 301 (evdev KEY_CHANNELUP / DOWN; the header's 480 / 481 kept for the sets that send those) */
+    case 450: return K_PLAY;
+    case 451: return K_FF; case 452: return K_REW;
+    case 300: return K_CH_UP; case 301: return K_CH_DOWN;
     default: break;
   }
   switch (e->keysym.sym) {
@@ -96,6 +109,7 @@ int plat_map_key(const SDL_KeyboardEvent *e) {
     case SDLK_PAUSE: return K_PAUSE;
     default: break;
   }
+  if (e->type == SDL_KEYDOWN) fprintf(stderr, "[key] a key not known here: scancode %d, sym %d\n", (int)e->keysym.scancode, (int)e->keysym.sym); /* (a remote's new key named, to be mapped) */
   return K_NONE;
 }
 const char *plat_device_name(void) { return devName; }
@@ -146,9 +160,47 @@ const char *plat_ui_locale(void) {
   fprintf(stderr, "[i18n] TV language: %s\n", loc[0] ? loc : "(no answer)");
   return loc[0] ? loc : NULL;
 }
+/* the TV's own pointer, shown or hidden with the TV's SDL call for it (SDL_webOSCursorVisibility), looked up as the
+   app runs: a TV without it keeps its pointer to itself (it sleeps on its own, its 485 notice puts the app's away).
+   Never SDL_ShowCursor(SDL_DISABLE): on webOS 4.5 (SDL 2.0.4, 2.0.5) the hidden pointer sent no movement, the only
+   thing that showed it again (#89) */
+static SDL_bool (*cursorVis)(SDL_bool); static int cursorLooked;
+int plat_pointer_can_hide(void) {
+  if (!cursorLooked) { cursorLooked = 1; void *me = dlopen(NULL, RTLD_NOW); if (me) *(void **)(&cursorVis) = dlsym(me, "SDL_webOSCursorVisibility");
+    fprintf(stderr, "[ptr] the TV's pointer call: %s\n", cursorVis ? "there" : "not on this TV (the TV's pointer sleeps on its own)"); }
+  return cursorVis != NULL; }
+void plat_pointer_visible(int on) { static int last = -1;
+  if (!plat_pointer_can_hide()) return; cursorVis(on ? SDL_TRUE : SDL_FALSE);
+  if (on != last) { last = on; fprintf(stderr, "[ptr] %s\n", on ? "shown" : "hidden"); } } /* (logged on a change: a hand moving during a film asks it again every second) */
 /* the TV's SDL knows the panel without a system service (a refused systemproperty call leaves 4K sets at 1080p) */
 int plat_panel_lines(void) {
   SDL_bool (*res)(int *, int *) = NULL; *(void **)(&res) = dlsym(RTLD_DEFAULT, "SDL_webOSGetPanelResolution");
   int w = 0, h = 0; if (!res || !res(&w, &h)) return 0;
   return h;
 }
+
+/* the TV's family for the loading lines (core/waitlines): OLED when its model code starts with it, QNED or NanoCell
+   (NANO) when the code holds them, else "" (the plain LG lines; no guessing). Asked once, in the background (a system
+   call can take seconds): "" until it answers. */
+#include <pthread.h>
+#include <ctype.h>
+static char wbrand[16]; static volatile int wbrandDone;
+/* the model's year from LG's codes (0 when not sure): OLED65C5.. (the digit after the series letters: 1-7 = 2021-27,
+   8 / 9 = 2018 / 19), and for the LED lines the letter LG gives each year (UA / QNED..A / NANO..A 2025, UT / ..T 2024,
+   UR / ..R 2023, UQ / ..Q 2022, UP / ..P 2021) */
+static volatile int wyear;
+static int letter_year(char c) { return c == 'A' ? 2025 : c == 'T' ? 2024 : c == 'R' ? 2023 : c == 'Q' ? 2022 : c == 'P' ? 2021 : 0; }
+static int model_year(const char *m) {
+  if (!strncmp(m, "OLED", 4)) { const char *p = m + 4; while (isdigit((unsigned char)*p)) p++; int nl = 0; while (isalpha((unsigned char)*p) && nl < 3) { p++; nl++; }
+    if (!nl || !isdigit((unsigned char)*p)) return 0; int d = *p - '0'; return d >= 1 && d <= 7 ? 2020 + d : d == 8 ? 2018 : d == 9 ? 2019 : 0; }
+  const char *q = strstr(m, "QNED"); if (!q) q = strstr(m, "NANO");
+  if (q) { q += 4; if (isdigit((unsigned char)q[0]) && isdigit((unsigned char)q[1])) return letter_year(q[2]); return 0; }
+  const char *p = m; while (isdigit((unsigned char)*p)) p++; if (p > m && p[0] == 'U') return letter_year(p[1]);
+  return 0; }
+static void *wbrand_ask(void *a) { (void)a;
+  char *r = plat_luna_call("luna://com.webos.service.tv.systemproperty/getSystemInfo", "{\"keys\":[\"modelName\"]}", 4000); char model[64] = "";
+  const char *m = r ? strstr(r, "\"modelName\"") : NULL; if (m && (m = strchr(m + 11, ':')) && (m = strchr(m, '"'))) { m++; size_t k = 0; while (*m && *m != '"' && k + 1 < sizeof model) model[k++] = (char)toupper((unsigned char)*m++); model[k] = 0; }
+  const char *b = !strncmp(model, "OLED", 4) ? "OLED" : strstr(model, "QNED") ? "QNED" : strstr(model, "NANO") ? "NanoCell" : "";
+  snprintf(wbrand, sizeof wbrand, "%s", b); wyear = model_year(model); fprintf(stderr, "[brand] model \"%s\": %s%s\n", model, *b ? b : "the plain LG lines", wyear ? "" : ", its year unknown"); if (wyear) fprintf(stderr, "[brand] a %d set\n", wyear); free(r); wbrandDone = 1; return NULL; }
+const char *plat_wait_brand(void) { static int asked; if (!asked) { asked = 1; pthread_t t; if (!pthread_create(&t, NULL, wbrand_ask, NULL)) pthread_detach(t); } return wbrandDone ? wbrand : ""; }
+int plat_tv_year(void) { plat_wait_brand(); return wbrandDone ? wyear : 0; } /* (#43: asked with the brand, in the background; 0 until it answers) */
