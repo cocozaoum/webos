@@ -1,24 +1,66 @@
-- name: Baixar Zig 0.17.0 e SDK webOS (ARMv7)
+name: Build webOS IPK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: 'App ID do pacote'
+        required: true
+        default: 'tv.stremioorigin.app'
+      app_title:
+        description: 'Nome do app na TV'
+        required: true
+        default: 'Stremio Origin'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do fork
+        uses: actions/checkout@v4
+
+      - name: Instalar dependências e ares-package
         run: |
-          mkdir -p "$HOME/origin-build/zig" "$HOME/origin-build/sdk"
+          sudo apt-get update
+          sudo apt-get install -y python3 xz-utils curl
+          npm install -g @webos-tools/cli
+
+      - name: Baixar Zig 0.17.0 e bibliotecas webOS (ARMv7)
+        run: |
+          mkdir -p "$HOME/origin-build/zig" "$HOME/origin-build/sdk/usr/lib" "$HOME/origin-build/sdk/usr/include"
           curl -fL "https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz" -o zig.tar.xz
           tar -xf zig.tar.xz -C "$HOME/origin-build/zig" --strip-components=1
 
-          SDK_URL=$(python3 -c '
-          import json, urllib.request
-          for repo in ("openlgtv/buildroot-nc4", "openlgtv/buildroot"):
-              try:
-                  req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest", headers={"User-Agent": "Mozilla/5.0"})
-                  data = json.loads(urllib.request.urlopen(req).read())
-                  for a in data.get("assets", []):
-                      if "arm-webos-linux-gnueabi" in a["name"] and a["name"].endswith(".tar.gz"):
-                          print(a["browser_download_url"]); raise SystemExit
-              except Exception:
-                  pass
-          ')
-          echo "A transferir SDK de: $SDK_URL"
-          curl -fL "$SDK_URL" -o sdk.tar.gz
-          tar -xzf sdk.tar.gz -C "$HOME/origin-build/sdk"
+          python3 - <<'PY'
+          import lzma, urllib.request, subprocess, tempfile, os
+
+          mirror = "http://deb.debian.org/debian"
+          idx = urllib.request.urlopen(f"{mirror}/dists/bookworm/main/binary-armel/Packages.xz").read()
+          text = lzma.decompress(idx).decode("utf-8", "replace")
+
+          wanted = {"zlib1g", "zlib1g-dev", "libglvnd0", "libgles2", "libgles-dev", "libegl-dev", "libsdl2-2.0-0", "libsdl2-dev"}
+          found = {}
+          pkg, fn = None, None
+          for line in text.splitlines():
+              if line.startswith("Package: "): pkg = line.split(": ", 1)[1]
+              elif line.startswith("Filename: "): fn = line.split(": ", 1)[1]
+              elif not line.strip():
+                  if pkg in wanted and fn: found[pkg] = fn
+                  pkg, fn = None, None
+
+          sdk = os.path.expanduser("~/origin-build/sdk")
+          with tempfile.TemporaryDirectory() as tmp:
+              for p, rel in found.items():
+                  deb = os.path.join(tmp, f"{p}.deb")
+                  urllib.request.urlretrieve(f"{mirror}/{rel}", deb)
+                  subprocess.run(["dpkg-deb", "-x", deb, sdk], check=True)
+          PY
+
+          SDK="$HOME/origin-build/sdk"
+          cp -af "$SDK/lib/arm-linux-gnueabi/"* "$SDK/usr/lib/" 2>/dev/null || true
+          cp -af "$SDK/usr/lib/arm-linux-gnueabi/"* "$SDK/usr/lib/" 2>/dev/null || true
+          cp -af "$SDK/usr/include/arm-linux-gnueabi/"* "$SDK/usr/include/" 2>/dev/null || true
+          ln -sf libz.so.1 "$SDK/usr/lib/libz.so"
 
       - name: Configurar chaves embutidas (opcional)
         run: |
@@ -30,11 +72,16 @@
       - name: Compilar e empacotar .ipk
         env:
           ZIG: ${{ runner.home }}/origin-build/zig/zig
+          SDK: ${{ runner.home }}/origin-build/sdk
           APPID: ${{ github.event.inputs.app_id }}
           TITLE: ${{ github.event.inputs.app_title }}
           SB_RELEASE: "1"
         run: |
-          export SDK=$(find "$HOME/origin-build/sdk" -maxdepth 3 -type d -name "sysroot" | head -n 1)
-          echo "Sysroot encontrado em: $SDK"
           chmod +x tools/*.sh
           tools/package.sh
+
+      - name: Disponibilizar instalador .ipk
+        uses: actions/upload-artifact@v4
+        with:
+          name: stremio-origin-webos-ipk
+          path: dist/*.ipk
