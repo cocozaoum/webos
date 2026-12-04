@@ -27,7 +27,7 @@ jobs:
 
       - name: Baixar Zig 0.17.0 e bibliotecas webOS (ARMv7)
         run: |
-          mkdir -p "$HOME/origin-build/zig" "$HOME/origin-build/sdk/usr/lib" "$HOME/origin-build/sdk/usr/include/KHR"
+          mkdir -p "$HOME/origin-build/zig" "$HOME/origin-build/sdk/usr/lib" "$HOME/origin-build/sdk/usr/include/KHR" "$HOME/origin-build/sdk/usr/include/SDL2"
           curl -fL "https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz" -o zig.tar.xz
           tar -xf zig.tar.xz -C "$HOME/origin-build/zig" --strip-components=1
 
@@ -62,6 +62,7 @@ jobs:
           cp -af "$SDK/usr/include/arm-linux-gnueabi/"* "$SDK/usr/include/" 2>/dev/null || true
           ln -sf libz.so.1 "$SDK/usr/lib/libz.so"
           [ -f "$SDK/usr/include/KHR/khrplatform.h" ] || curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/main/api/KHR/khrplatform.h" -o "$SDK/usr/include/KHR/khrplatform.h"
+          curl -fsSL "https://raw.githubusercontent.com/webosose/SDL2/master/include/SDL_webOS.h" -o "$SDK/usr/include/SDL2/SDL_webOS.h"
 
       - name: Configurar chaves embutidas (opcional)
         run: |
@@ -78,6 +79,7 @@ jobs:
         run: |
           export ZIG="$HOME/origin-build/zig/zig"
           export SDK="$HOME/origin-build/sdk"
+          sed -i 's/-lm/-lm -Wl,--warn-unresolved-symbols/' tools/build.sh
           chmod +x tools/*.sh
           tools/package.sh
 
