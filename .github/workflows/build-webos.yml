@@ -38,7 +38,7 @@ jobs:
           idx = urllib.request.urlopen(f"{mirror}/dists/bookworm/main/binary-armel/Packages.xz").read()
           text = lzma.decompress(idx).decode("utf-8", "replace")
 
-          wanted = {"zlib1g", "zlib1g-dev", "libkhronos-dev", "libglvnd0", "libgles2", "libgles-dev", "libegl-dev", "libsdl2-2.0-0", "libsdl2-dev"}
+          wanted = {"zlib1g", "zlib1g-dev", "libkhronos-dev", "libcurl4-openssl-dev", "libglvnd0", "libgles2", "libgles-dev", "libegl-dev", "libsdl2-2.0-0", "libsdl2-dev"}
           found = {}
           pkg, fn = None, None
           for line in text.splitlines():
