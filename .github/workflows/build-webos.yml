@@ -27,7 +27,7 @@ jobs:
 
       - name: Baixar Zig 0.17.0 e bibliotecas webOS (ARMv7)
         run: |
-          mkdir -p "$HOME/origin-build/zig" "$HOME/origin-build/sdk/usr/lib" "$HOME/origin-build/sdk/usr/include"
+          mkdir -p "$HOME/origin-build/zig" "$HOME/origin-build/sdk/usr/lib" "$HOME/origin-build/sdk/usr/include/KHR"
           curl -fL "https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz" -o zig.tar.xz
           tar -xf zig.tar.xz -C "$HOME/origin-build/zig" --strip-components=1
 
@@ -38,7 +38,7 @@ jobs:
           idx = urllib.request.urlopen(f"{mirror}/dists/bookworm/main/binary-armel/Packages.xz").read()
           text = lzma.decompress(idx).decode("utf-8", "replace")
 
-          wanted = {"zlib1g", "zlib1g-dev", "libglvnd0", "libgles2", "libgles-dev", "libegl-dev", "libsdl2-2.0-0", "libsdl2-dev"}
+          wanted = {"zlib1g", "zlib1g-dev", "libkhronos-dev", "libglvnd0", "libgles2", "libgles-dev", "libegl-dev", "libsdl2-2.0-0", "libsdl2-dev"}
           found = {}
           pkg, fn = None, None
           for line in text.splitlines():
@@ -61,6 +61,7 @@ jobs:
           cp -af "$SDK/usr/lib/arm-linux-gnueabi/"* "$SDK/usr/lib/" 2>/dev/null || true
           cp -af "$SDK/usr/include/arm-linux-gnueabi/"* "$SDK/usr/include/" 2>/dev/null || true
           ln -sf libz.so.1 "$SDK/usr/lib/libz.so"
+          [ -f "$SDK/usr/include/KHR/khrplatform.h" ] || curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/main/api/KHR/khrplatform.h" -o "$SDK/usr/include/KHR/khrplatform.h"
 
       - name: Configurar chaves embutidas (opcional)
         run: |
