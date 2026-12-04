@@ -71,12 +71,12 @@ jobs:
 
       - name: Compilar e empacotar .ipk
         env:
-          ZIG: ${{ runner.home }}/origin-build/zig/zig
-          SDK: ${{ runner.home }}/origin-build/sdk
           APPID: ${{ github.event.inputs.app_id }}
           TITLE: ${{ github.event.inputs.app_title }}
           SB_RELEASE: "1"
         run: |
+          export ZIG="$HOME/origin-build/zig/zig"
+          export SDK="$HOME/origin-build/sdk"
           chmod +x tools/*.sh
           tools/package.sh
 
