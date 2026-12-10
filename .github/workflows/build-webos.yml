@@ -71,12 +71,24 @@ jobs:
           #ifdef __cplusplus
           extern "C" {
           #endif
+          #define SDL_HINT_WEBOS_ACCESS_POLICY_KEYS_BACK "SDL_WEBOS_ACCESS_POLICY_KEYS_BACK"
+          #define SDL_HINT_WEBOS_ACCESS_POLICY_KEYS_EXIT "SDL_WEBOS_ACCESS_POLICY_KEYS_EXIT"
+          #define SDL_WEBOS_SCANCODE_EXIT 1001
+          #define SDL_WEBOS_SCANCODE_BACK 1002
+          #define SDL_WEBOS_SCANCODE_YELLOW 1003
+          #define SDL_WEBOS_SCANCODE_BLUE 1004
+          #define SDL_WEBOS_SCANCODE_GREEN 1005
+          #define SDL_WEBOS_SCANCODE_RED 1006
+          #define SDL_WEBOS_SCANCODE_CH_UP 1007
+          #define SDL_WEBOS_SCANCODE_CH_DOWN 1008
+          #define SDL_WEBOS_SCANCODE_CURSOR_SHOW 1009
+          #define SDL_WEBOS_SCANCODE_CURSOR_HIDE 1010
           typedef enum {
               SDL_WEBOS_CURSOR_VISIBILITY_DEFAULT = 0,
               SDL_WEBOS_CURSOR_VISIBILITY_VISIBLE = 1,
               SDL_WEBOS_CURSOR_VISIBILITY_HIDDEN = 2
-          } SDL_webOSCursorVisibility;
-          extern DECLSPEC SDL_bool SDLCALL SDL_webOSCursorVisibility(SDL_webOSCursorVisibility visibility);
+          } SDL_webOSCursorVisibilityState;
+          extern DECLSPEC SDL_bool SDLCALL SDL_webOSCursorVisibility(SDL_webOSCursorVisibilityState visibility);
           extern DECLSPEC SDL_bool SDLCALL SDL_webOSGetPanelResolution(int *width, int *height);
           extern DECLSPEC SDL_bool SDLCALL SDL_webOSGetRefreshRate(int *rate);
           extern DECLSPEC void SDLCALL SDL_webOSSetInputRegion(SDL_Rect *rect, int num_rects);
