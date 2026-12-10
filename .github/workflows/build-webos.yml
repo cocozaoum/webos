@@ -62,7 +62,32 @@ jobs:
           cp -af "$SDK/usr/include/arm-linux-gnueabi/"* "$SDK/usr/include/" 2>/dev/null || true
           ln -sf libz.so.1 "$SDK/usr/lib/libz.so"
           [ -f "$SDK/usr/include/KHR/khrplatform.h" ] || curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/main/api/KHR/khrplatform.h" -o "$SDK/usr/include/KHR/khrplatform.h"
-          curl -fsSL "https://raw.githubusercontent.com/webosose/SDL2/master/include/SDL_webOS.h" -o "$SDK/usr/include/SDL2/SDL_webOS.h"
+
+          cat <<'EOF' > "$SDK/usr/include/SDL2/SDL_webOS.h"
+          #ifndef SDL_webOS_h_
+          #define SDL_webOS_h_
+          #include "SDL_stdinc.h"
+          #include "SDL_video.h"
+          #ifdef __cplusplus
+          extern "C" {
+          #endif
+          typedef enum {
+              SDL_WEBOS_CURSOR_VISIBILITY_DEFAULT = 0,
+              SDL_WEBOS_CURSOR_VISIBILITY_VISIBLE = 1,
+              SDL_WEBOS_CURSOR_VISIBILITY_HIDDEN = 2
+          } SDL_webOSCursorVisibility;
+          extern DECLSPEC SDL_bool SDLCALL SDL_webOSCursorVisibility(SDL_webOSCursorVisibility visibility);
+          extern DECLSPEC SDL_bool SDLCALL SDL_webOSGetPanelResolution(int *width, int *height);
+          extern DECLSPEC SDL_bool SDLCALL SDL_webOSGetRefreshRate(int *rate);
+          extern DECLSPEC void SDLCALL SDL_webOSSetInputRegion(SDL_Rect *rect, int num_rects);
+          extern DECLSPEC void SDLCALL SDL_webOSSetExportedWindow(SDL_Window *window, const char *window_id);
+          extern DECLSPEC const char * SDLCALL SDL_webOSCreateExportedWindow(int type);
+          extern DECLSPEC void SDLCALL SDL_webOSDestroyExportedWindow(const char *window_id);
+          #ifdef __cplusplus
+          }
+          #endif
+          #endif
+          EOF
 
       - name: Configurar chaves embutidas (opcional)
         run: |
