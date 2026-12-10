@@ -120,7 +120,7 @@ jobs:
           tools/package.sh
 
       - name: Disponibilizar instalador .ipk
-      uses: actions/upload-artifact@v4
-          with:
+        uses: actions/upload-artifact@v4
+        with:
           name: stremio-origin-webos-ipk
           path: dist/*.ipk
