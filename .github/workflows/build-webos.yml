@@ -121,6 +121,6 @@ jobs:
 
       - name: Disponibilizar instalador .ipk
       uses: actions/upload-artifact@v4
-        with:
+          with:
           name: stremio-origin-webos-ipk
           path: dist/*.ipk
