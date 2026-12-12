@@ -108,6 +108,14 @@ jobs:
           TRAKT_CLIENT_ID=${{ secrets.TRAKT_CLIENT_ID }}
           EOF
 
+      - name: Motor de torrent (libsbengine.so)
+        run: |
+          sudo apt-get install -y cmake ninja-build
+          export ZIG="$HOME/origin-build/zig/zig"
+          chmod +x tools/*.sh
+          tools/build-engine.sh webos
+          ls -l build/webos/libsbengine.so
+
       - name: Compilar e empacotar .ipk
         env:
           APPID: ${{ github.event.inputs.app_id }}
