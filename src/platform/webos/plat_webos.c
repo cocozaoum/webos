@@ -112,6 +112,13 @@ int plat_map_key(const SDL_KeyboardEvent *e) {
   switch (e->keysym.sym) {
     case SDLK_LEFT: return K_LEFT; case SDLK_RIGHT: return K_RIGHT; case SDLK_UP: return K_UP; case SDLK_DOWN: return K_DOWN;
     case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SELECT: return K_OK;
+    /* measured on a webOS 26 set with this build: the keys arrive, but keysym.scancode reads garbage and
+       keysym.sym carries the scancode (the TV SDL's event layout is not the Debian headers'): arrows
+       79/80/81/82, OK 40, Back 482 (the code before Info's 483). Read the code from where it is */
+    case SDL_SCANCODE_RIGHT: return K_RIGHT; case SDL_SCANCODE_LEFT: return K_LEFT;
+    case SDL_SCANCODE_DOWN: return K_DOWN; case SDL_SCANCODE_UP: return K_UP;
+    case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: return K_OK;
+    case 482: return K_BACK;
     case SDLK_AC_BACK: case SDLK_ESCAPE: return K_BACK;
     case SDLK_AUDIOPLAY: return K_PLAYPAUSE; case SDLK_AUDIOSTOP: return K_STOP;
     case SDLK_AUDIOREWIND: return K_REW; case SDLK_AUDIOFASTFORWARD: return K_FF;
