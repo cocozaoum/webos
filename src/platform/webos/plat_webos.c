@@ -98,6 +98,15 @@ int plat_map_key(const SDL_KeyboardEvent *e) {
     case 450: return K_PLAY;
     case 451: return K_FF; case 452: return K_REW;
     case 300: return K_CH_UP; case 301: return K_CH_DOWN;
+    /* webOS 26 sets may hand the D-pad and OK over as raw evdev codes with no keycode (sym 0), like the
+       media keys above: KEY_UP/LEFT/RIGHT/DOWN 103/105/106/108, KEY_ENTER 28, KEY_OK 352, KEY_BACK 158.
+       The SDL scancodes are named too, for a keycode-less delivery of the standard codes */
+    case 103: case SDL_SCANCODE_UP: return K_UP;
+    case 108: case SDL_SCANCODE_DOWN: return K_DOWN;
+    case 105: case SDL_SCANCODE_LEFT: return K_LEFT;
+    case 106: case SDL_SCANCODE_RIGHT: return K_RIGHT;
+    case 28: case 352: case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: return K_OK;
+    case 158: return K_BACK;
     default: break;
   }
   switch (e->keysym.sym) {
