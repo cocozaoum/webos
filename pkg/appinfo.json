@@ -13,6 +13,5 @@
   "iconColor": "#1a1430",
   "resolution": "1920x1080",
   "requiredPermissions": ["all", "settings.query", "systemconfig.query", "application.launcher", "physicaldevice.query"],
-  "requiredACG": [],
   "nativeLifeCycleInterfaceVersion": 2
 }
