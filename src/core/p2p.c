@@ -529,9 +529,9 @@ static int reason_now(char *o, size_t n) { /* the kind of reason (for the log), 
   if (R.on && R.stage < 2) { /* no file list yet */
     char s[16]; snprintf(s, sizeof s, "%d", (int)secs);
     if (secs >= 30) snprintf(o, n, "%s", T1("Still looking for peers… {s}s · this torrent may have few seeders", "s", s)); /* peers that never send the list are no better than none */
-    else snprintf(o, n, "%s", st.peers ? T("Getting the file list…") : T("Finding peers…"));
+else snprintf(o, n, "Finding peers... known=%u connecting=%u peers=%u seeds=%u", st.known, st.connecting, st.peers, st.seeds);
     return secs >= 30 ? 2 : st.peers ? 3 : 1; }
-  if (!st.peers) { snprintf(o, n, "%s", T("Finding peers…")); return 1; }
+  if (!st.peers) { snprintf(o, n, "Finding peers... known=%u connecting=%u peers=%u seeds=%u", st.known, st.connecting, st.peers, st.seeds); return 1; }
   double need = A.size > 0 && A.dur > 60 ? (double)A.size / A.dur : 0;
   if (need > 0 && A.rate < need * 0.9) { fmt_mbs(A.rate, r, sizeof r); fmt_mbs(need, v, sizeof v); snprintf(o, n, "%s", T2("Slow source: {r} for a {v} video", "r", r, "v", v)); return 4; }
   if (st.peers < 5) { fmt_rate(A.rate, r, sizeof r); snprintf(pe, sizeof pe, "%u", st.peers); snprintf(o, n, "%s", T2("Few peers ({n}) · {r}", "n", pe, "r", r)); return 5; }
